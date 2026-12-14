@@ -7,7 +7,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a run on main: it may be half-way through publishing images.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -83,3 +84,54 @@ jobs:
             git status --porcelain apps/api/drizzle
             exit 1
           fi
+
+  stack:
+    name: Docker images, stack smoke test, publish
+    # Publish only what passed every other check, and push the exact images
+    # that were smoke-tested (no rebuild).
+    needs: [checks, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write # used only by the push step, which runs only on main
+    env:
+      COMPOSE_FILE: docker-compose.stack.yml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image names
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "API_IMAGE=ghcr.io/${owner}/shop-api:sha-${GITHUB_SHA}" >> "$GITHUB_ENV"
+          echo "WEB_IMAGE=ghcr.io/${owner}/shop-web:sha-${GITHUB_SHA}" >> "$GITHUB_ENV"
+      - name: Build images and start the whole stack
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: API health, direct and through the web server
+        run: |
+          set -euo pipefail
+          curl -fsS http://127.0.0.1:8080/api/health
+          curl -fsS http://127.0.0.1:3001/health
+      - name: Web app and an Angular route
+        run: |
+          set -euo pipefail
+          curl -fsS http://127.0.0.1:8080/ | grep -q '<app-root>'
+          curl -fsS http://127.0.0.1:8080/home | grep -q '<app-root>'
+      - name: Re-running database setup is safe
+        run: docker compose run --rm db-init
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Push the tested images to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for image in "$API_IMAGE" "$WEB_IMAGE"; do
+            docker push "$image"
+            docker tag "$image" "${image%:*}:main"
+            docker push "${image%:*}:main"
+          done
+      - if: always()
+        run: docker compose down -v

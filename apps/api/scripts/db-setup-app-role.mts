@@ -42,14 +42,20 @@ try {
     rolsuper: boolean;
     rolbypassrls: boolean;
     rolcreaterole: boolean;
+    rolcreatedb: boolean;
+    rolreplication: boolean;
   }>(
-    'SELECT rolsuper, rolbypassrls, rolcreaterole FROM pg_roles WHERE rolname = $1',
+    'SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication FROM pg_roles WHERE rolname = $1',
     [user],
   );
   const existing = rows[0];
   if (
     existing &&
-    (existing.rolsuper || existing.rolbypassrls || existing.rolcreaterole)
+    (existing.rolsuper ||
+      existing.rolbypassrls ||
+      existing.rolcreaterole ||
+      existing.rolcreatedb ||
+      existing.rolreplication)
   ) {
     console.error(
       `Refusing: role ${user} already exists with admin powers; not changing it.`,
