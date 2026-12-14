@@ -15,3 +15,14 @@ Multi-tenant inventory and billing for Indian electrical and electronics shops.
 | docs/DESIGN_REVIEW_PROTOCOL.md | Checklist for every screen | Yes |
 
 Commands are listed in RULES.md under Commands.
+
+## Run the whole app (production-like)
+
+Needs Docker only:
+
+```bash
+pnpm stack:up
+```
+
+Then open http://localhost:8080. API health: http://localhost:8080/api/health. Stop with `pnpm stack:down`.
+CI publishes the images on every merge to `main`: `ghcr.io/prashantdav01/shop-api` and `ghcr.io/prashantdav01/shop-web` (tags `main` and `sha-<commit>`).

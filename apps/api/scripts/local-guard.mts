@@ -21,8 +21,16 @@ export function requireEnv(name: string): string {
   return value;
 }
 
+/**
+ * The one-command local stack (docker-compose.stack.yml) reaches its database
+ * container by service name. LOCAL_STACK=true allows exactly that name, nothing else.
+ */
+const STACK_DB_HOST = 'postgres';
+
 export function isLocal(url: string): boolean {
-  return LOCAL_HOSTS.has(new URL(url).hostname);
+  const host = new URL(url).hostname;
+  if (LOCAL_HOSTS.has(host)) return true;
+  return process.env.LOCAL_STACK === 'true' && host === STACK_DB_HOST;
 }
 
 export function describeTarget(url: string): string {

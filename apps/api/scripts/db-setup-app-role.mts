@@ -42,25 +42,35 @@ try {
     rolsuper: boolean;
     rolbypassrls: boolean;
     rolcreaterole: boolean;
+    rolcreatedb: boolean;
+    rolreplication: boolean;
   }>(
-    'SELECT rolsuper, rolbypassrls, rolcreaterole FROM pg_roles WHERE rolname = $1',
+    'SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication FROM pg_roles WHERE rolname = $1',
     [user],
   );
   const existing = rows[0];
   if (
     existing &&
-    (existing.rolsuper || existing.rolbypassrls || existing.rolcreaterole)
+    (existing.rolsuper ||
+      existing.rolbypassrls ||
+      existing.rolcreaterole ||
+      existing.rolcreatedb ||
+      existing.rolreplication)
   ) {
     console.error(
       `Refusing: role ${user} already exists with admin powers; not changing it.`,
     );
     process.exit(1);
   }
-  const verb = existing ? 'ALTER' : 'CREATE';
   // Local and CI throwaway password. Note: Postgres may log this statement if
   // log_statement is 'ddl' or 'all'. Never reuse this pattern for hosted roles.
+  // On a re-run the role was checked above to have no admin powers. A
+  // non-superuser owner may not restate attributes it lacks itself
+  // (NOSUPERUSER, NOCREATEDB), so ALTER sets just LOGIN and the password.
   await client.query(
-    `${verb} ROLE ${ident} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD ${secret}`,
+    existing
+      ? `ALTER ROLE ${ident} LOGIN PASSWORD ${secret}`
+      : `CREATE ROLE ${ident} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD ${secret}`,
   );
   await client.query(`GRANT app_user TO ${ident}`);
   console.log(`App role ready: ${describeTarget(appUrl)}`);

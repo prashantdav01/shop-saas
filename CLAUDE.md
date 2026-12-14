@@ -124,4 +124,5 @@ Use Node 22 (`.nvmrc`). Run from the repository root.
 - Database access in the API: shop-owned tables only through `withShop(db, shopId, tx => ...)` in `src/db/with-shop.ts`. Lint blocks setting the shop anywhere else.
 - API docs (not in production): http://localhost:3000/docs. Health check: http://localhost:3000/health.
 - Local settings: copy `.env.example` to `.env` at the repository root.
+- `pnpm stack:up`: build and run the whole app production-like in Docker (web http://localhost:8080, API through `/api`). `pnpm stack:down` stops it. Local only; see docker-compose.stack.yml.
 - `pnpm rules:sync`: regenerate CLAUDE.md after editing RULES.md or roles/.
