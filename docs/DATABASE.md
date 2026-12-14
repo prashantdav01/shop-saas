@@ -20,7 +20,7 @@ pnpm db:setup-app-role
 pnpm test:e2e
 ```
 
-The scripts refuse to run unless every database URL points at this machine (or `CI=true`). `db:migrate` against a non-local database needs `-- --yes`.
+The scripts refuse to run unless every database URL points at this machine (or `CI=true`). Inside the one-command stack (`pnpm stack:up`) they also accept the host `postgres`, the stack's own database container, and only that host, because the stack sets `LOCAL_STACK=true`. Re-running them on a prepared database is safe. `db:migrate` against a non-local database needs `-- --yes`.
 
 ## Adding a shop-owned table (checklist)
 

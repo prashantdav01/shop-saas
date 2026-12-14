@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/coverage
+**/.angular
+**/*.log
+.git
+.github
+.claude
+.env
+.env.*
+docs
+roles

@@ -1,0 +1,84 @@
+# The whole app, production-like, on this PC with one command:
+#   pnpm stack:up     then open http://localhost:8080 (API health: /api/health)
+#   pnpm stack:down   stop it (data is kept in the shop-stack_pgdata volume)
+#
+# Local only. Every password below is a throwaway value for this PC, never used
+# anywhere else. Real secrets live outside the repository.
+# Separate from docker-compose.yml (dev): its own project name, volume and ports.
+name: shop-stack
+
+x-db-urls: &db-urls
+  BOOTSTRAP_DATABASE_URL: postgres://shop:shop_stack_local_only@postgres:5432/shop
+  MIGRATION_DATABASE_URL: postgres://shop_owner:shop_owner_stack_local_only@postgres:5432/shop
+  DATABASE_URL: postgres://shop_app:shop_app_stack_local_only@postgres:5432/shop
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop_stack_local_only
+      POSTGRES_DB: shop
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U shop']
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 10
+
+  # One-off: owner role, migrations, API role. Safe to re-run on every start.
+  db-init:
+    image: ${API_IMAGE:-shop-api:local}
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      <<: *db-urls
+      LOCAL_STACK: 'true'
+    command:
+      - sh
+      - -c
+      - node scripts/db-bootstrap.mts && node scripts/migrate.mts && node scripts/db-setup-app-role.mts
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    image: ${API_IMAGE:-shop-api:local}
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgres://shop_app:shop_app_stack_local_only@postgres:5432/shop
+      REDIS_URL: redis://redis:6379
+      LOG_LEVEL: info
+    ports:
+      - '127.0.0.1:3001:3000'
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    image: ${WEB_IMAGE:-shop-web:local}
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - '127.0.0.1:8080:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

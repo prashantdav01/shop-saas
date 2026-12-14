@@ -17,7 +17,9 @@
     "rules:sync": "node sync-rules.mjs",
     "test:e2e": "pnpm --filter api test:e2e",
     "db:setup-app-role": "pnpm --filter api db:setup-app-role",
-    "db:bootstrap": "pnpm --filter api db:bootstrap"
+    "db:bootstrap": "pnpm --filter api db:bootstrap",
+    "stack:up": "docker compose -f docker-compose.stack.yml up -d --build --wait",
+    "stack:down": "docker compose -f docker-compose.stack.yml down"
   },
   "devDependencies": {
     "eslint": "^10.14.0",
